@@ -79,7 +79,7 @@ function Panel:dither()
 end
 
 function Panel:show()
-    UIManager:show(self, "ui", self:region(), nil, nil, self:dither())
+    require("aleph_refresh").show(self, "ui", self:region(), nil, nil, self:dither())
     return self
 end
 
@@ -91,7 +91,7 @@ function Panel:refresh()
     local region = self:region()
     if before then region = region:combine(before) end
     local dither = self:dither()
-    UIManager:setDirty(self, function() return "ui", region, dither end)
+    UIManager:setDirty(self, function() return require("aleph_refresh").mode("ui", region, dither) end)
 end
 
 -- `extra` is something drawn over the page that is not part of the panel (the
@@ -145,14 +145,14 @@ end
 function Panel:closeQuiet()
     if self.closed then return end
     self.closed = true
-    UIManager:close(self, "ui", self:region())
+    require("aleph_refresh").close(self, "ui", self:region())
 end
 
 function Panel:close()
     if self.closed then return end
     self.closed = true
     local region = self:region()
-    UIManager:close(self, "ui", region)
+    require("aleph_refresh").close(self, "ui", region)
     if self.on_close then self.on_close(self) end
 end
 

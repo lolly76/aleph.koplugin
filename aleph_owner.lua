@@ -116,7 +116,7 @@ function Owner.open(browser)
             end
         end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

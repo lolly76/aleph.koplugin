@@ -243,10 +243,10 @@ function KeyNav.move(screen, dx, dy)
     screen._nav_point = { x = x, y = y }
     if old then
         local region = grown(old)
-        UIManager:setDirty(screen, function() return "ui", region end)
+        UIManager:setDirty(screen, function() return require("aleph_refresh").mode("ui", region) end)
     end
     local region = grown(new)
-    UIManager:setDirty(screen, function() return "ui", region end)
+    UIManager:setDirty(screen, function() return require("aleph_refresh").mode("ui", region) end)
     return true
 end
 

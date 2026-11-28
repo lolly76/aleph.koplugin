@@ -154,7 +154,7 @@ local function openPage(o)
         build_body = o.build_body,
         index = 1,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

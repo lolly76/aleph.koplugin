@@ -293,7 +293,7 @@ end
 
 function BingoPage.open()
     local page = MenuPage:new{ name = "aleph_bingo", build = build, on_action = onAction }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

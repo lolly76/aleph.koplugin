@@ -323,6 +323,9 @@ end
 -- (ReaderMenu sets up KOReader's own touch zones then too).
 function Board:onReaderReady()
     if not self.ui.document then return end
+    -- Aleph for Grimmory modification, 2026-11-28: KOReader rebuilding the
+    -- reader for a layout change (its flag is cleared once ReaderReady is over).
+    local reloading = self.ui.reloading == true
     local ok, err = pcall(function() require("aleph_page_browser").registerZone(self.ui) end)
     if not ok then logger.warn("Aleph: page browser swipe not added:", err) end
     -- KOReader sets up its status bar by now: hide it if the bottom line asks.
@@ -333,9 +336,14 @@ function Board:onReaderReady()
     warnGoodreadsPlugin(self.ui)
     -- Aleph for Grimmory modification, 2026-11-27: where Grimmory has this
     -- book, and the offer to go there (aleph_grimmory.lua).
-    try(function() require("aleph_grimmory").open(self.ui) end)
+    -- Aleph for Grimmory modification, 2026-11-28: after a reload, the place
+    -- is not asked for again, and the highlights (sent as it closed) wait
+    -- for their next change.
+    try(function() require("aleph_grimmory").open(self.ui, reloading) end)
     try(function() require("aleph_grimmory_sync").open(self.ui) end)
-    try(function() require("aleph_grimmory_highlights").open(self.ui) end)
+    if not reloading then
+        try(function() require("aleph_grimmory_highlights").open(self.ui) end)
+    end
     -- The memory diary: now, then every 10 minutes while reading.
     try(function()
         local Mem = require("aleph_mem")
@@ -366,13 +374,27 @@ end
 function Board:onNetworkConnected()
     -- Aleph for Grimmory modification, 2026-11-27: positions waiting for
     -- Grimmory are sent.
-    try(function() require("aleph_grimmory").flush() end)
+    -- Aleph for Grimmory modification, 2026-11-28: and where Grimmory has
+    -- the open book is asked for again once they are sent.
+    if self.ui.document then
+        try(function() require("aleph_grimmory").refresh(self.ui) end)
+    else
+        try(function() require("aleph_grimmory").flush() end)
+    end
     try(function() require("aleph_grimmory_sync").flush() end)
     try(function() require("aleph_grimmory_highlights").connected() end)
     local Core = package.loaded["aleph_gr"]
     if not Core then return end
     try(Core.flush)
     if self.ui.document then try(Core.open, self.ui) end
+end
+-- Aleph for Grimmory modification, 2026-11-28: Wi-Fi about to go (it is
+-- still up): where the open book is goes to Grimmory, as KOReader's Progress
+-- sync does.
+function Board:onNetworkDisconnecting()
+    if self.ui and self.ui.document then
+        try(function() require("aleph_grimmory").save(self.ui) end)
+    end
 end
 function Board:onShowAlephThisBook()
     if not self.ui.document then return false end
@@ -452,6 +474,9 @@ function Board:onSuspend()
     -- as the device goes to sleep (aleph_grimmory_sync.lua).
     if self.ui and self.ui.document then
         try(function() require("aleph_grimmory_sync").suspend(self.ui) end)
+        -- Aleph for Grimmory modification, 2026-11-28: and where it is now
+        -- goes to Grimmory (queued when there is no network).
+        try(function() require("aleph_grimmory").save(self.ui) end)
     end
     -- Nobody waits as the device goes to sleep: the library index, when it
     -- has changes not written yet, is written now (in the background).
@@ -463,6 +488,16 @@ function Board:onResume()
         try(function() require("aleph_bookends").arm(self.ui) end)
         -- Aleph for Grimmory modification, 2026-11-28: and another starts.
         try(function() require("aleph_grimmory_sync").resume(self.ui) end)
+        -- Aleph for Grimmory modification, 2026-11-28: what waits is sent and
+        -- where Grimmory has the book is asked for, once there is a network
+        -- (a second later, as KOReader's Progress sync does; without one, it
+        -- happens when Wi-Fi comes back, onNetworkConnected).
+        local ui = self.ui
+        try(function()
+            require("ui/uimanager"):scheduleIn(1, function()
+                if ui.document then try(function() require("aleph_grimmory").refresh(ui) end) end
+            end)
+        end)
     end
     -- Night mode by the clock (Settings > Home > Night profile): a period
     -- that started while the device slept is set now.
@@ -489,7 +524,7 @@ function Board:onSetDimensions()
             if widget ~= browser and type(widget.name) == "string" and widget.name:find("^aleph") then pages[#pages + 1] = widget end
         end
         try(function() browser:updateItems() end)
-        UIManager:setDirty(browser, "full")
+        require("aleph_refresh").dirty(browser, "full")
         for _i, page in ipairs(pages) do
             try(function()
                 if page.backdrop_bb or page.backdrop then
@@ -497,7 +532,7 @@ function Board:onSetDimensions()
                 elseif page.dimen and (page.rebuild or page.refresh) then
                     page.dimen.w, page.dimen.h = w, h
                     if page.refresh then page:refresh() end
-                    UIManager:setDirty(page, "full")
+                    require("aleph_refresh").dirty(page, "full")
                 end
             end)
         end

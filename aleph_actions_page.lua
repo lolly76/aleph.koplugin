@@ -151,7 +151,7 @@ function Page.pickAction(o)
         end,
         on_page_key = function(page, delta) turn(page, delta) end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 
@@ -243,7 +243,7 @@ function Page.pickIcon(title, current, on_select)
         end,
         on_page_key = function(page, delta) turn(page, delta) end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 
@@ -461,7 +461,7 @@ function Page.open(browser)
             if p.changed and browser and not browser.closed then pcall(function() browser:updateItems() end) end
         end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

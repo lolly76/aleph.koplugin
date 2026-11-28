@@ -1,4 +1,4 @@
-**Version de test, pas une version stable.** Aleph 1.3.0 avec la synchro Grimmory (fork lolly76), version 1.3.0-grimmory.5.
+**Version de test, pas une version stable.** Aleph 1.3.0 avec la synchro Grimmory (fork lolly76), version 1.3.0-grimmory.6.
 
 ## Installer
 
@@ -14,17 +14,19 @@ Sans compte Grimmory, Aleph fonctionne comme avant : rien ne part sur le réseau
 2. **Compte Grimmory** : ton identifiant et ton mot de passe du site Grimmory. Aleph crée l'utilisateur KOReader et active la synchro de la progression tout seul.
 3. **Synchroniser avec Grimmory maintenant** pour faire correspondre les livres.
 
-## Nouveau depuis la préversion précédente (grimmory.4)
+## Nouveau depuis la préversion précédente (grimmory.5)
 
-- Un serveur injoignable (Wi‑Fi coupé, serveur resté à la maison) ne fait plus rien perdre : positions, statuts et sessions attendent le retour du serveur.
-- Après des semaines sans serveur, tout part par petits lots au lieu de rester bloqué.
-- Grosses bibliothèques : la correspondance des livres se fait en arrière-plan, sans figer l'accueil, et marche au-delà de 13 000 livres.
-- Statut et étoiles changés depuis les écrans de KOReader (appui long dans le gestionnaire de fichiers, Informations sur le livre) partent aussi vers Grimmory.
-- Connexion à un compte sans la permission « KOReader Sync » : Aleph le dit au lieu de rester muet.
+- La position part aussi à la mise en veille et quand le Wi‑Fi se coupe, et Aleph redemande celle de Grimmory au réveil et au retour du Wi‑Fi.
+- Une position plus avancée dans Grimmory, venue d'un autre appareil, n'est plus écrasée par un livre ouvert hors ligne ou par une copie neuve : Aleph propose d'y aller, et « Rester ici » envoie la tienne.
+- Changer la mise en page (KOReader recharge le livre) ne repose plus la question.
+- Un livre dont le fichier diffère de celui du serveur, mais reconnu par ton compte, synchronise quand même sa progression.
+- Écrans couleur Kaleido (Kobo Libra Colour, Clara Colour…) : l'accueil, la bibliothèque, les fiches et les menus s'affichent avec les vraies couleurs, sans traces de l'écran précédent.
 
 ## À vérifier
 
-- La progression passe d'un appareil à l'autre (ouvrir un livre propose d'aller plus loin).
+- La progression passe d'un appareil à l'autre (ouvrir un livre ou réveiller la liseuse propose d'aller plus loin).
+- Ouvrir un livre hors ligne, tourner une page, le fermer : la position plus avancée de Grimmory reste.
+- Sur Kobo Libra Colour, avec un thème en couleurs ou en teintes : l'accueil et les fiches se rafraîchissent proprement.
 - « En pause » et « Terminé » restent tels quels dans Grimmory après une fermeture du livre.
 - Les surlignages d'un EPUB apparaissent dans le lecteur web de Grimmory, et inversement, sans ralentir la liseuse.
 - Parcourir Grimmory et télécharger un livre.

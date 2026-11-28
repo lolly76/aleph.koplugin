@@ -1903,7 +1903,7 @@ function Settings.open(browser, view)
         stack = stack,
         gestures_data = gesturesData(browser),
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

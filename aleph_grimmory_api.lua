@@ -158,6 +158,63 @@ function Api:thumbnail(id, file)
     return self:call("GET", "/api/v1/media/book/" .. tostring(id) .. "/thumbnail", nil, file)
 end
 
+-- Aleph for Grimmory modification, 2026-11-28: one book, with the account's
+-- progress (epubProgress, pdfProgress, cbxProgress, koreaderProgress: each
+-- { percentage 0..100 }), for a book Grimmory's KOReader interface does not
+-- know (its file differs from the server's).
+function Api:book(id)
+    local code, data = self:call("GET", "/api/v1/books/" .. tostring(id))
+    return code, type(data) == "table" and data or nil
+end
+
+-- The account's progress of a book: body from Api.progressBody.
+function Api:setProgress(body)
+    return self:call("POST", "/api/v1/books/progress", body)
+end
+
+local EBOOK = { epub = true, fb2 = true, mobi = true, azw3 = true, azw = true }
+local COMIC = { cbz = true, cbr = true, cb7 = true, cbt = true }
+-- Grimmory's book types (BookFileType) for a local file's extension.
+local TYPE = { epub = "EPUB", fb2 = "FB2", mobi = "MOBI", azw3 = "AZW3", azw = "AZW3", pdf = "PDF",
+    cbz = "CBX", cbr = "CBX", cb7 = "CBX", cbt = "CBX" }
+
+-- (Pure.) The body Grimmory takes (its fileProgress, for the book's main
+-- file), or nil when it cannot take this one. book: Api:book's answer;
+-- format: the local file's extension; page: the page (PDF, comics).
+function Api.progressBody(book, pct, format, page)
+    pct = tonumber(pct)
+    local file = type(book) == "table" and type(book.primaryFile) == "table" and book.primaryFile or nil
+    if not pct or not file or not tonumber(book.id) or not tonumber(file.id) then return nil end
+    format = type(format) == "string" and format:lower() or ""
+    local want = TYPE[format]
+    if not want then return nil end
+    -- (The same kind of file as Grimmory's, or its percentage would mean another place.)
+    local ebook = { EPUB = true, FB2 = true, MOBI = true, AZW3 = true }
+    if file.bookType and file.bookType ~= want and not (ebook[want] and ebook[file.bookType]) then return nil end
+    local percentage = math.floor(math.max(0, math.min(1, pct)) * 1000 + 0.5) / 10
+    page = tonumber(page)
+    local position = (format == "pdf" or COMIC[format]) and page and tostring(math.floor(page)) or nil
+    return { bookId = tonumber(book.id), fileProgress = { bookFileId = tonumber(file.id),
+        progressPercent = percentage, positionData = position } }
+end
+
+-- (Pure.) The account's progress of a book from Api:book's answer, as
+-- aleph_grimmory.lua's positions: { pct, time } or nil. The format's own
+-- first, then what Grimmory keeps for KOReader.
+function Api.progressFrom(book, format)
+    if type(book) ~= "table" then return nil end
+    format = type(format) == "string" and format:lower() or ""
+    local keys = EBOOK[format] and { "epubProgress" } or format == "pdf" and { "pdfProgress" }
+        or COMIC[format] and { "cbxProgress" } or {}
+    keys[#keys + 1] = "koreaderProgress"
+    for _i, k in ipairs(keys) do
+        local p = book[k]
+        local pct = type(p) == "table" and tonumber(p.percentage)
+        if pct then return { pct = math.max(0, math.min(1, pct / 100)), time = 0 } end
+    end
+    return nil
+end
+
 function Api:setStatus(id, status)
     return self:call("POST", "/api/v1/books/status", { bookIds = { id }, status = status })
 end

@@ -7,7 +7,7 @@ on:
     inputs:
       tag:
         description: "Tag of the pre-release"
-        default: "v1.3.0-grimmory.5-test"
+        default: "v1.3.0-grimmory.6-test"
         required: true
 permissions:
   contents: write

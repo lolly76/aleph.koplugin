@@ -381,7 +381,7 @@ function Page.open(ui)
         ui = ui and ui.document and ui or nil,
         tab = "top",
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

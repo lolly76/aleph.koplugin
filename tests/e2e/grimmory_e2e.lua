@@ -130,6 +130,33 @@ eq(book().readStatus, "READING", "the next position resets it (Grimmory's rule)"
 eq((sendChanges({ path = epub, status = "abandoned" }, { notes = false, stars = false, pct = 0.45 })), 1, "so Aleph sends it again after")
 eq(book().readStatus, "PAUSED", "and Grimmory keeps On hold")
 
+-- Aleph for Grimmory modification, 2026-11-28: another device's place
+-- further on is not overwritten by one never compared with it.
+r = G.work({ cred = cred, device = "Other", device_id = "e2e-2", push = { { hash = hash, pct = 0.05, progress = xp, time = os.time() } } })
+eq(r.behind and r.behind[hash] and math.floor(r.behind[hash].pct * 100 + 0.5), 45, "a further place from another device kept")
+r = G.work({ cred = cred, pull = { hash } })
+eq(r.pulled[hash] and math.floor(r.pulled[hash].pct * 100 + 0.5), 45, "Grimmory still has it")
+r = G.work({ cred = cred, device = "Other", device_id = "e2e-2", push = { { hash = hash, pct = 0.05, progress = xp, time = os.time(), checked = 0.45 } } })
+eq(r.pushed[hash], true, "compared, then stayed: sent")
+G.work({ cred = cred, device = "E2E", device_id = "e2e-1", push = { { hash = hash, pct = 0.45, progress = xp, time = os.time(), force = true } } })
+eq((sendChanges({ path = epub, status = "abandoned" }, { notes = false, stars = false, pct = 0.45 })), 1, "On hold again")
+
+-- The account's progress, for a file Grimmory's KOReader interface does not know.
+local pop = plan({ ops = { { op = "progress", id = id, path = epub, pct = 0.6, format = "epub", time = os.time(), checked = 0.45 } } })
+local pres = S.workOps(pop)
+saveTokensFrom(pop)
+eq(pres.done[1], true, "the account's progress sent")
+local pb = book()
+eq(Api.progressFrom(pb, "epub") and math.floor(Api.progressFrom(pb, "epub").pct * 100 + 0.5), 60, "and read back")
+eq(pb.readStatus, "READING", "(Grimmory sets Reading from it too: the status goes after it)")
+local hold = plan({ ops = { { op = "progress", id = id, path = epub, pct = 0.1, format = "epub", time = os.time() } } })
+local hres = S.workOps(hold)
+saveTokensFrom(hold)
+eq(hres.behind and hres.behind[1] and math.floor(hres.behind[1].pct * 100 + 0.5), 60, "the account's further place kept")
+eq(math.floor(Api.progressFrom(book(), "epub").pct * 100 + 0.5), 60, "Grimmory still has 60%")
+eq((sendChanges({ path = epub, status = "abandoned" }, { notes = false, stars = false, pct = 0.6 })), 1, "On hold once more")
+eq(book().readStatus, "PAUSED", "Grimmory keeps On hold")
+
 -- Stars, the note, a session.
 sendChanges({ path = epub, stars = 4 }, { status = false, notes = false })
 eq(book().personalRating, 8, "4 stars are 8 out of 10")

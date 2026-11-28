@@ -123,7 +123,7 @@ function Browser:refreshMinuteTiles()
     local ok, rects = pcall(self.boardRefreshMinuteTiles, self)
     if not ok then require("logger").warn("Aleph: clock widgets not redrawn in place:", rects) return false end
     if not rects then return false end
-    for _i, rect in ipairs(rects) do UIManager:setDirty(self, "ui", rect, true) end
+    for _i, rect in ipairs(rects) do require("aleph_refresh").dirty(self, "ui", rect, true) end
     return true
 end
 -- The clock and battery redrawn in place; false when the page must be rebuilt.
@@ -131,7 +131,7 @@ function Browser:refreshStatusOnly()
     local clock = datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock"))
     local ok, rect = pcall(UI.refreshStatus, clock)
     if not ok or not rect then return false end
-    UIManager:setDirty(self, function() return "ui", rect end)
+    UIManager:setDirty(self, function() return require("aleph_refresh").mode("ui", rect) end)
     return true
 end
 function Browser:persistSetting(key, value)
@@ -333,7 +333,7 @@ function Browser:updateItems()
     local old = self[1]
     self[1] = FrameContainer:new{ margin = 0, padding = 0, bordersize = 0, background = Metrics.INK.white, screen }
     if old then old:free() end
-    UIManager:setDirty(self, "ui", nil, true)
+    require("aleph_refresh").dirty(self, "ui", nil, true)
     self:queueCovers()
 end
 
@@ -1671,7 +1671,7 @@ function Browser:onSwipe(_i, ges)
     -- A diagonal swipe clears ghosting: the whole screen is redrawn with a full
     -- e-ink refresh, as in KOReader's own screens.
     if dir == "northeast" or dir == "northwest" or dir == "southeast" or dir == "southwest" then
-        UIManager:setDirty("all", "full")
+        require("aleph_refresh").dirty("all", "full")
         return true
     end
     if self.detail_sheet or self.library_sheet then return true end

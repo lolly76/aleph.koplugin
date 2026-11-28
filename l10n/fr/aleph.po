@@ -7297,3 +7297,7 @@ msgstr "Créé dans Grimmory, ou configuré en se connectant à votre compte Gri
 #: aleph_settings_page.lua
 msgid "This address is not encrypted (http) and not on your home network: passwords and tokens can be read on the way. Use https if you can."
 msgstr "Cette adresse n'est pas chiffrée (http) et n'est pas sur votre réseau local : mots de passe et jetons peuvent être lus en chemin. Utilisez https si possible."
+
+#: aleph_grimmory.lua
+msgid "Kept Grimmory's place: it is further on."
+msgstr "Position de Grimmory gardée : elle est plus avancée."

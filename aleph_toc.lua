@@ -257,7 +257,7 @@ function Toc.open(reader_toc, native)
         end,
         on_page_key = function(p, delta) turn(p, delta) end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 
