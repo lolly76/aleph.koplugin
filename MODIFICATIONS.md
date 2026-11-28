@@ -1,12 +1,17 @@
 # Aleph (formerly Reading Board) — modifications, 2026-11-07 to 2026-11-15
 
-## 2026-11-28 — after 1.3.0-grimmory.4 (Aleph for Grimmory fork)
+## 2026-11-28 — 1.3.0-grimmory.5 (Aleph for Grimmory fork)
 
-Minor points left from the review.
+Minor points left from the review, and robustness.
+
+- **The server out of reach is not a failure** (aleph_grimmory.lua G.work, aleph_grimmory_sync.lua S.workOps): no answer (Wi-Fi gone, the server at home while reading elsewhere) and a refused account no longer count against a position or change (ten failures drop it), and a run stops at its first unanswered request. Before, ten book closes on a network that could not reach the server dropped what waited. No answer when a book opens no longer forgets what Grimmory said last (G.open).
+- **A few at a time** (G.flush, S.flush; G.BATCH 6, S.BATCH 25): a long queue went in one run, took longer than a run may last, was stopped each time and was never marked sent. Runs now follow one another.
+- **Big libraries** (S.workLibrary, S.syncLibrary): the books are matched in the background and only the matches come back. Past about 13,000 books the answer could not be read back (LuaJIT takes 65,536 different strings in a file at most), and matching held up Home.
+- **Version** 1.3.0-grimmory.5; the test release workflow and its notes follow.
 
 - **Status and stars changed in KOReader's own screens** (the file browser's long-press dialog, Book information, several books at once) reach Goodreads and Grimmory (new aleph_summary_watch.lua, which wraps KOReader's filemanagerutil.saveSummary once from Board:init). main.lua's Board:onDocSettingsItemsChanged is removed: KOReader has no such event, so it never ran, and Goodreads, as in Aleph, never heard of these changes. aleph_gr.lua Core.docChanged takes a DocSettings as well. Without a Goodreads sign-in or a Grimmory account, nothing is sent, as before.
 - **Signing in to an account without Grimmory's "KOReader Sync" permission** still signs in, and now says that progress sync is not set up and why (aleph_grimmory_sync.lua S.workLogin, S.login); before, it said only "Signed in".
-- **Tests**: tests/summary_watch_test.lua (20 checks), 3 more in tests/grimmory_highlights_test.lua. 290 checks in all.
+- **Tests**: tests/summary_watch_test.lua (20 checks), 3 more in tests/grimmory_highlights_test.lua; tests/grimmory_robustness_test.lua (31 checks: with no account nothing is sent, run or written; Wi-Fi lost; long queues; 20,000 books); the run against a real Grimmory checks the matching in the background. 321 checks in all without Docker.
 
 ## 2026-11-28 — 1.3.0-grimmory.4 (Aleph for Grimmory fork)
 
