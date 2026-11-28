@@ -205,6 +205,24 @@ function S.workOps(plan)
             code = api:setRating(op.id, op.rating)
         elseif op.op == "session" then
             code = api:session(op.body)
+        elseif op.op == "progress" then
+            -- Aleph for Grimmory modification, 2026-11-28: the account's
+            -- progress, for a book Grimmory's KOReader interface does not
+            -- know; never over a place further on that this device did not
+            -- compare (aleph_grimmory.lua G.holdBack).
+            local Api = require("aleph_grimmory_api")
+            local c, book = api:book(op.id)
+            code = c
+            if c == 200 then
+                local remote = Api.progressFrom(book, op.format)
+                if require("aleph_grimmory").holdBack(remote, op, nil) then
+                    r.behind = r.behind or {}
+                    r.behind[i] = remote
+                else
+                    local body = Api.progressBody(book, op.pct, op.format, op.page)
+                    if body then code = api:setProgress(body) end
+                end
+            end
         elseif op.op == "notes" and not op.content then
             local note_id = op.note_id
             if not note_id then
@@ -591,6 +609,14 @@ function S.flush(done)
             if op.op == "notes" then op.note_id = (st.sent[op.id] or {}).note_id end
         end
         if #ops == 0 then why = "unmatched" end
+        -- Aleph for Grimmory modification, 2026-11-28: positions first (a
+        -- status set by hand goes after the position that would reset it).
+        local first, rest = {}, {}
+        for _i, op in ipairs(ops) do
+            if op.op == "progress" then first[#first + 1] = op else rest[#rest + 1] = op end
+        end
+        for _i, op in ipairs(rest) do first[#first + 1] = op end
+        ops = first
         -- Aleph for Grimmory modification, 2026-11-28: a few at a time. A
         -- month away from the server can leave hundreds; all in one run
         -- took longer than a run may last, was stopped each time and none
@@ -624,6 +650,15 @@ function S.flush(done)
             end
             Prefs.set("grimmory_ops", #left > 0 and left or nil)
             S.saveState()
+            -- Further on in Grimmory: kept there; the open book offers to go there.
+            for i, remote in pairs(r.behind or {}) do
+                local op = ops[i]
+                local G = require("aleph_grimmory")
+                local ui = G.openBook()
+                if op and ui and ui.document and ui.document.file == op.path and Prefs.on("grimmory_ask") then
+                    try(G.offer, ui, remote)
+                end
+            end
             -- The next few, when this run got through.
             if #ops == S.BATCH and not r.offline and not r.auth and next(done_keys) then
                 try(function() require("ui/uimanager"):nextTick(function() S.flush() end) end)
@@ -754,6 +789,42 @@ function S.finishSessions(ops)
             end
         end
     end
+end
+
+-- Aleph for Grimmory modification, 2026-11-28: a book Grimmory's KOReader
+-- interface does not know (404: the file on the device differs from the
+-- server's), but the account matched (by name and size, ISBN or title):
+-- its position goes as the account's progress. e: aleph_grimmory.lua's
+-- queue entry { path, pct, progress, time, checked, force }.
+function S.progressFallback(e)
+    if not S.signedIn() or type(e) ~= "table" or not e.path or not S.idOf(e.path) then return end
+    local format = e.path:match("%.([^%.]+)$")
+    local page = tonumber(e.progress)
+    if not require("aleph_grimmory_api").progressBody({ id = S.idOf(e.path), primaryFile = { id = 0 } }, e.pct, format, page) then return end
+    enqueueAll({ { op = "progress", path = e.path, pct = e.pct, page = page, format = format,
+        checked = e.checked, force = e.force, time = e.time or os.time() } })
+end
+
+-- The same book as it opens: where the account has it, and the offer to go
+-- there (aleph_grimmory.lua G.offer). pos: G.position's.
+function S.pullFallback(ui, pos)
+    if not S.signedIn() or not ui or not ui.document or not pos or not pos.path then return end
+    local id = S.idOf(pos.path)
+    if not id or not online() then return end
+    local format = pos.path:match("%.([^%.]+)$")
+    S._run("book", function(plan)
+        local code, book = apiFor(plan):book(plan.id)
+        return { code = code, remote = code == 200 and require("aleph_grimmory_api").progressFrom(book, plan.format) or nil }
+    end, { id = id, format = format, timeout = 30 }, function(r)
+        local G = require("aleph_grimmory")
+        if not r or not r.remote or not ui.document or ui.document.file ~= pos.path then return end
+        local here = G.position(ui)
+        if here and G.offerJump(r.remote, here.pct, G.deviceId()) and Prefs.on("grimmory_ask") then
+            G.offer(ui, r.remote)
+        elseif here then
+            G.noteWeighed(here.hash, r.remote.pct)
+        end
+    end)
 end
 
 -- Status or stars changed from the file browser (or the book's page).

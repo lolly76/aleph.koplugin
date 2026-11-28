@@ -867,7 +867,7 @@ function Bookmarks.open(bm, native, opts)
         page.pages, page.pages_key = nil, nil
         page:rebuild()
     end
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

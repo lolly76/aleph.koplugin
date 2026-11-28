@@ -41,7 +41,7 @@ function SheetUI.open(opts)
     opts.backdrop = opts.backdrop ~= false
     if opts.dismiss_outside == nil then opts.dismiss_outside = true end
     local page = MenuPage:new(opts)
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

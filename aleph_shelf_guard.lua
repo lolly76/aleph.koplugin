@@ -59,7 +59,7 @@ function Guard.clear(browser)
     end
     if #list > 0 then
         logger.info("Aleph: Bookshelf was above Aleph; closed it")
-        UIManager:setDirty(browser, "full")
+        require("aleph_refresh").dirty(browser, "full")
     end
     return #list
 end

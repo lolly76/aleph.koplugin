@@ -1,5 +1,16 @@
 # Aleph (formerly Reading Board) — modifications, 2026-11-07 to 2026-11-15
 
+## 2026-11-28 — 1.3.0-grimmory.6 (Aleph for Grimmory fork)
+
+Reading progress, after what BookOrbit's plugin does (bookorbit/bookorbit, koreader-plugin), and colour screens.
+
+- **Sent as the device sleeps and as Wi-Fi goes, asked for as it wakes and as Wi-Fi comes back** (main.lua Board:onSuspend, Board:onNetworkDisconnecting, Board:onResume, Board:onNetworkConnected; aleph_grimmory.lua G.save, G.refresh, G.pull): before, a position went to Grimmory only when the book closed, so a book left open and the device put to sleep never reached Grimmory, and waking up never asked for the place another device left. Asked once at a time, not twice within 15 seconds.
+- **A further place in Grimmory is not overwritten by one never compared with it** (aleph_grimmory.lua G.holdBack, G.work, G.offer; after BookOrbit's issue 1806): each position is sent after asking Grimmory for its own. Further on there, from another device, and the open book not compared with Grimmory since it opened (it opened offline, a fresh copy turned one page), or Grimmory moved since: Grimmory's place is kept and the open book offers to go there; "Stay here" sends this place (force). Before, a book opened offline and closed after a page put Grimmory back to its first pages. The question now needs an answer (modal).
+- **A reload asks nothing again** (main.lua Board:onReaderReady reads ReaderUI.reloading; G.open; after BookOrbit's issue 2331): a layout change makes KOReader close and open the book again; the place is not asked for again and the highlights (sent as it closed) are not synced again.
+- **A book whose file differs from Grimmory's** (kosync 404) but that the account matched goes by the account's progress (aleph_grimmory_sync.lua S.progressFallback, S.pullFallback, op "progress"; aleph_grimmory_api.lua Api:book, Api:setProgress, Api.progressBody, Api.progressFrom): POST /api/v1/books/progress (epubProgress, or pdfProgress and cbxProgress with the page), sent before a status set by hand, and never over a further place not compared; as the book opens, the account's progress is offered as Grimmory's place.
+- **Colour screens** (new aleph_refresh.lua): on a Kaleido screen (Device:hasKaleidoWfm(), KOReader's colour on), Aleph's own screens are refreshed "[partial]" asking to dither (GLRC16, no flash) and "full" with dither (GCC16) instead of "ui", which KOReader never sends with the colour waveforms. Home, the library, book pages, menus and sheets were refreshed in black and white over their colours (BookOrbit's plugin, which they come from, does the same). Used by aleph_browser.lua, aleph_menu_page.lua, aleph_panel.lua, aleph_search.lua, aleph_keynav.lua, aleph_page_browser.lua and the pages built on them; elsewhere nothing changes.
+- **Tests**: tests/grimmory_progress_test.lua (53 checks), tests/refresh_test.lua (37 checks); the run against a real Grimmory checks the place kept and the account's progress.
+
 ## 2026-11-28 — 1.3.0-grimmory.5 (Aleph for Grimmory fork)
 
 Minor points left from the review, and robustness.

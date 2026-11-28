@@ -118,7 +118,7 @@ function MenuPage:refresh(mode)
     self:rebuild()
     local region = self.dimen
     if before and self.panel_rect and before.h == self.panel_rect.h then region = self.panel_rect end
-    UIManager:setDirty(self, function() return mode or "ui", region end)
+    UIManager:setDirty(self, function() return require("aleph_refresh").mode(mode or "ui", region) end)
 end
 
 -- Aleph modification, 2026-11-19 (1.2.49): the screen turned (or changed
@@ -142,7 +142,7 @@ function MenuPage:fitScreen()
     self.dimen.w, self.dimen.h = w, h
     BoardMetrics.refresh()
     self:rebuild()
-    UIManager:setDirty(self, "full")
+    require("aleph_refresh").dirty(self, "full")
     return true
 end
 
@@ -177,7 +177,7 @@ end
 function MenuPage:close()
     if self.closed then return end
     self.closed = true
-    UIManager:close(self, "ui")
+    require("aleph_refresh").close(self, "ui")
     if self.on_close then self.on_close(self) end
 end
 
@@ -319,7 +319,7 @@ end
 -- Opens a page over whatever is on screen.
 function MenuPage.show(opts)
     local page = MenuPage:new(opts)
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

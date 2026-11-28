@@ -148,7 +148,7 @@ local function repaintPreview(page, n)
         page.dirty_rect = nil
         if page.closed or not region then return end
         page:rebuild()
-        UIManager:setDirty(page, function() return "ui", region end)
+        UIManager:setDirty(page, function() return require("aleph_refresh").mode("ui", region) end)
     end
     UIManager:scheduleIn(0.15, page.repaint_task)
 end
@@ -499,7 +499,7 @@ function PageBrowser.open(ui)
         on_page_key = function(p, delta) setFocus(p, p.focus + delta) end,
         on_close = function(p) PageBrowser.releaseThumbs(p); Picture.collectSoon() end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

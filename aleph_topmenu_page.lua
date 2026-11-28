@@ -219,7 +219,7 @@ function TopMenu.pickIcon(root, title, value, default, on_select)
         end,
         on_page_key = function(page, delta) turn(page, delta) end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 
@@ -317,7 +317,7 @@ function TopMenu.openApps(ui, root, on_close)
         end,
         on_page_key = function(page, delta) turn(page, delta) end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

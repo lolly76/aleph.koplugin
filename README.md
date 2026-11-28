@@ -258,11 +258,12 @@ The simplest way: sign in to your **Grimmory account** (below). Aleph then fetch
 
 Then, with Wi-Fi on:
 
-- **A book closes**: where it closed is sent to Grimmory. Offline, it waits (one entry a book, the newest) and is sent when Wi-Fi comes back, or from **Waiting to send**.
-- **A book opens**: Aleph asks where Grimmory has it. Further on there, from another device, Aleph offers to go there (**Offer to go further on** turns this off).
+- **A book closes, the device goes to sleep, or Wi-Fi is turned off**: where the book is goes to Grimmory. Offline, it waits (one entry a book, the newest) and is sent when Wi-Fi comes back, or from **Waiting to send**.
+- **A book opens, the device wakes up, or Wi-Fi comes back**: Aleph asks where Grimmory has it. Further on there, from another device, Aleph offers to go there (**Offer to go further on** turns this off). Changing the layout (KOReader reloading the book) does not ask again.
+- **A place further on in Grimmory is never overwritten by mistake**: before sending a position, Aleph asks Grimmory for its own. When Grimmory has the book further on, from another device, and this device has not compared its place with it since the book opened (it opened offline, say, or the other device read on since), Grimmory's place is kept and the open book offers to go there; **Stay here** sends this device's place.
 - **Library and book pages** show "60% on Grimmory" when Grimmory has the book further on than this device.
 
-Books are matched by KOReader's partial MD5, which Grimmory also uses, so a book must be the same file as the one in Grimmory (a book downloaded from Grimmory is). A book Grimmory does not have is skipped. A book closed where Grimmory already has it is not sent again. Requests run in a background process and stop after 25 seconds, so a slow server never holds up the reader. Turn off KOReader's own **Progress sync** if it points to the same server, or both will send; Aleph says so in its settings.
+Books are matched by KOReader's partial MD5, which Grimmory also uses, so a book must be the same file as the one in Grimmory (a book downloaded from Grimmory is). When the file differs but your Grimmory account matched the book (see below), its progress goes through the account instead (as a percentage; the page for PDF and comics). A book Grimmory does not have is skipped. A book closed where Grimmory already has it is not sent again. Requests run in a background process and stop after 25 seconds, so a slow server never holds up the reader. Turn off KOReader's own **Progress sync** if it points to the same server, or both will send; Aleph says so in its settings.
 
 ### Grimmory account
 
@@ -283,6 +284,8 @@ The tokens and the KOReader user's MD5 key are kept in KOReader's settings file 
 **Other Grimmory plugins.** When Grimmory's own plugin (grimmory.koplugin) or ManorianOTP's Grimmory Sync is installed and on, Aleph leaves them what they do (progress; highlights and sessions, when they send them) so nothing reaches Grimmory twice, and says so in its settings. Browsing, downloads, status, stars and shelves stay with Aleph.
 
 Without a Grimmory server or account, none of this runs: Aleph works as it always has.
+
+**Colour screens.** On a Kaleido colour screen (Kobo Libra Colour, Clara Colour, Elipsa 2E...) with KOReader's colour on, Aleph's own screens (Home, the library, book pages, menus and sheets) are refreshed with the screen's colour waveforms, without a flash; before, they were refreshed in black and white over the colours until a full refresh. Nothing changes elsewhere.
 - Offline, changes wait and are sent when Wi-Fi is back, or from **Waiting to send**.
 
 ## Optional integrations

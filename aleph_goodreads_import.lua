@@ -612,7 +612,7 @@ function Import.chooseDates(plan, on_done)
         on_page_key = function(page, delta) turn(page, delta) end,
         on_close = function() if on_done then on_done() end end,
     }
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

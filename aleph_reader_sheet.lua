@@ -714,7 +714,7 @@ function Sheet.open(ui)
         data = Sheet.data(ui),
     }
     ui._aleph_reader_sheet = page
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

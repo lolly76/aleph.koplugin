@@ -326,7 +326,7 @@ end
 
 function Strip:refresh()
     self:rebuild()
-    UIManager:setDirty(self, function() return "ui", self.dimen end)
+    UIManager:setDirty(self, function() return require("aleph_refresh").mode("ui", self.dimen) end)
 end
 
 function Strip:paintTo(bb, x, y)
@@ -342,7 +342,7 @@ end
 function Strip:close()
     if self.closed then return end
     self.closed = true
-    UIManager:close(self, "ui", self.dimen)
+    require("aleph_refresh").close(self, "ui", self.dimen)
 end
 
 local function hitAt(hits, pos)
@@ -494,7 +494,7 @@ local function showNav()
         after_book = function(strip) strip:refresh() end,
     }
     UIManager:show(nav_strip)
-    UIManager:setDirty(nav_strip, function() return "ui", nav_strip.dimen end)
+    UIManager:setDirty(nav_strip, function() return require("aleph_refresh").mode("ui", nav_strip.dimen) end)
 end
 
 local function buildBack(strip, w, h)
@@ -552,7 +552,7 @@ showBack = function(ui, other)
         end,
     }
     UIManager:show(back_strip)
-    UIManager:setDirty(back_strip, function() return "ui", back_strip.dimen end)
+    UIManager:setDirty(back_strip, function() return require("aleph_refresh").mode("ui", back_strip.dimen) end)
 end
 
 -- The search is over: the mark goes, and when the page is not the one the
@@ -630,7 +630,7 @@ function Search.openResults(s, at_index)
         on_page_key = function(p, delta) turnResults(p, delta) end,
     }
     if at_index then s.opened = true end
-    UIManager:show(page, "ui")
+    require("aleph_refresh").show(page, "ui")
     return page
 end
 

@@ -19,6 +19,20 @@ came from Grimmory (or the same file put on the server) is found.
                    (and from another device), Aleph offers to go there
   the book closes  where it closed is sent; offline, it waits in a queue
                    (one entry a book, the newest) sent when Wi-Fi is back
+  sleep, Wi-Fi off where it is now goes in the queue too (sent at once
+                   while there is a network)
+  waking, Wi-Fi on what waits is sent, then where Grimmory has the open
+                   book is asked for again
+
+Aleph for Grimmory modification, 2026-11-28 (after BookOrbit's plugin): a
+place further on in Grimmory, from another device, is never overwritten by
+one this device has not compared with it. Before each position is sent,
+Grimmory's is asked for; when it is further on, from elsewhere, and the
+open book was not compared with it since it opened (or Grimmory moved since),
+it is kept, and the reader is offered to go there when the book is open
+("Stay here" sends this place). A book Grimmory's KOReader interface does
+not know (404: the file differs from the server's) but the account matched
+goes by the account's progress instead (aleph_grimmory_sync.lua).
 
 Every request runs in a background process (aleph_job.lua), so a slow
 server never holds up the reader. What Grimmory last said for each book is
@@ -115,6 +129,34 @@ function G.offerJump(remote, here_pct, my_id)
     if my_id and remote.device_id == my_id then return false end
     return remote.pct > (tonumber(here_pct) or 0) + G.SAME
 end
+
+-- Aleph for Grimmory modification, 2026-11-28 (after BookOrbit's plugin,
+-- its issue 1806): whether a position about to be sent must not overwrite
+-- Grimmory's. remote: Grimmory's now (G.parseProgress); entry: the position,
+-- with checked, Grimmory's percentage when the open book was last compared
+-- with it (-1: Grimmory had none; nil: never compared since it opened), and
+-- force once the reader chose to stay. Held back: Grimmory further on, from
+-- another device, and never compared, or moved since it was.
+function G.holdBack(remote, entry, my_id)
+    if type(remote) ~= "table" or not remote.pct or type(entry) ~= "table" or entry.force then return false end
+    if my_id and remote.device_id == my_id then return false end
+    if remote.pct <= (tonumber(entry.pct) or 0) + G.SAME then return false end
+    local checked = tonumber(entry.checked)
+    if not checked then return true end
+    return math.abs(remote.pct - checked) >= G.SAME
+end
+
+-- The open book's place compared with Grimmory's: { hash, pct } (pct is
+-- Grimmory's then, -1 for none). Module-wide, so it outlives the reader
+-- KOReader rebuilds when it reloads a book (a layout change).
+local weighed
+function G.weighedPct(hash)
+    return weighed and weighed.hash == hash and weighed.pct or nil
+end
+function G.noteWeighed(hash, pct)
+    if hash then weighed = { hash = hash, pct = tonumber(pct) or -1 } end
+end
+function G._resetWeighed() weighed = nil end
 
 -- The queue keeps one entry a book: the newest.
 function G.enqueue(queue, entry)
@@ -231,15 +273,33 @@ function G.work(plan)
         r.auth = G.request("GET", api .. "/users/auth", cred) or false
         if r.auth ~= 200 then return r end
     end
+    r.behind = {}
     for _i, e in ipairs(plan.push or {}) do
-        local code = G.request("PUT", api .. "/syncs/progress", cred, G.body(e, plan.device, plan.device_id))
+        -- Aleph for Grimmory modification, 2026-11-28: Grimmory's place
+        -- first (G.holdBack): further on there, this one is not sent. (A
+        -- 404 here may be a book with no position yet: the PUT still goes.)
+        local code, behind
+        if not e.force then
+            local gc, answer = G.request("GET", api .. "/syncs/progress/" .. e.hash, cred)
+            if gc == nil or gc == 401 or gc == 403 then code = gc or "none"
+            elseif gc == 200 then
+                local remote = G.parseProgress(answer)
+                if G.holdBack(remote, e, plan.device_id) then behind = remote end
+            end
+        end
+        if code == "none" then code = nil
+        elseif behind then r.behind[e.hash] = behind
+        elseif not code then
+            code = G.request("PUT", api .. "/syncs/progress", cred, G.body(e, plan.device, plan.device_id))
+        end
         -- Aleph for Grimmory modification, 2026-11-28: no answer (Wi-Fi
         -- gone, the server out of reach) or the account refused: not this
         -- position's fault, so not counted against it (ten failures drop
         -- it), and the rest wait for the next run.
-        if code == nil then r.offline = true; break end
-        if code == 401 or code == 403 then r.auth = code; break end
-        if code == 200 or code == 202 then r.pushed[e.hash] = true
+        if behind then -- (kept: nothing sent)
+        elseif code == nil then r.offline = true; break
+        elseif code == 401 or code == 403 then r.auth = code; break
+        elseif code == 200 or code == 202 then r.pushed[e.hash] = true
         elseif code == 404 then r.unknown[e.hash] = true
         else r.failed[e.hash] = code end
     end
@@ -258,6 +318,7 @@ end
 
 local running = false
 local after_flush = {}
+local open_ui, open_hash     -- the open book's reader and partial MD5
 
 -- Aleph for Grimmory modification, 2026-11-28: fn once the positions being
 -- sent are sent (at once when none are). Grimmory sets a book's status from
@@ -267,6 +328,8 @@ function G.after(fn)
     if running then after_flush[#after_flush + 1] = fn else fn() end
 end
 function G.isRunning() return running end
+-- The open book's reader (nil when none), for aleph_grimmory_sync.lua.
+function G.openBook() return open_ui, open_hash end
 
 local function afterFlushed()
     local list = after_flush
@@ -347,6 +410,17 @@ function G.flush(done)
     running = true
     local started = G.run({ push = queue }, function(r)
         running = false
+        -- Aleph for Grimmory modification, 2026-11-28: a book Grimmory's
+        -- KOReader interface does not know goes by the account's progress,
+        -- queued before what waits for these positions runs (a status set
+        -- by hand goes after the position that would reset it).
+        if r then
+            for _i, e in ipairs(queue) do
+                if r.unknown[e.hash] and e.path then
+                    try(function() require("aleph_grimmory_sync").progressFallback(e) end)
+                end
+            end
+        end
         afterFlushed()
         if r then
             -- Sent, or a book Grimmory does not have: done with. Failed:
@@ -357,7 +431,7 @@ function G.flush(done)
             local left = {}
             for _i, e in ipairs(G.queue()) do
                 local this_one = sent_at[e.hash] == e.time
-                if not (this_one and (r.pushed[e.hash] or r.unknown[e.hash])) then
+                if not (this_one and (r.pushed[e.hash] or r.unknown[e.hash] or (r.behind or {})[e.hash])) then
                     if this_one and r.failed[e.hash] ~= nil then e.tries = (tonumber(e.tries) or 0) + 1 end
                     if (tonumber(e.tries) or 0) < G.TRIES then left[#left + 1] = e end
                 end
@@ -366,6 +440,22 @@ function G.flush(done)
             for _i, e in ipairs(queue) do
                 if r.pushed[e.hash] then
                     remember(e.hash, { pct = e.pct, progress = e.progress, device = deviceName(), device_id = deviceId(), time = e.time })
+                    -- (Grimmory has this place now: it is what the open book is compared with.)
+                    if G.weighedPct(e.hash) then G.noteWeighed(e.hash, e.pct) end
+                end
+            end
+            -- Aleph for Grimmory modification, 2026-11-28: further on in
+            -- Grimmory, kept there; the open book offers to go there.
+            for hash, remote in pairs(r.behind or {}) do
+                remember(hash, remote)
+                if open_ui and open_ui.document and open_hash == hash then
+                    if Prefs.on("grimmory_ask") then
+                        try(G.offer, open_ui, remote)
+                    else
+                        try(function()
+                            require("aleph_toast").show(require("aleph_gettext")("Kept Grimmory's place: it is further on."), { icon = "info", timeout = 4 })
+                        end)
+                    end
                 end
             end
             -- The next few, when this run got through.
@@ -393,11 +483,13 @@ function G.position(ui)
     local pct = view.getLastPercent and view:getLastPercent() or nil
     local progress = view.getLastProgress and view:getLastProgress() or nil
     return { hash = hash, pct = tonumber(pct) or 0, progress = progress, time = os.time(),
+        path = ui.document.file, checked = G.weighedPct(hash),
         title = ui.doc_props and ui.doc_props.display_title or nil }
 end
 
 -- A book closes: where it closed goes in the queue, sent now if it can be.
 function G.close(ui)
+    if open_ui == ui then open_ui, open_hash = nil, nil end
     if not G.enabled() then return end
     local pos = G.position(ui)
     if not pos then return end
@@ -448,31 +540,108 @@ local function jump(ui, remote)
 end
 G._jump = jump
 
--- A book opens: where Grimmory has it, and the offer to go there.
-function G.open(ui)
-    if not G.enabled() or not online() then return end
+-- Aleph for Grimmory modification, 2026-11-28: the offer to go where
+-- Grimmory has the open book (further on, from another device). Either
+-- answer is the open book compared with Grimmory: "Stay here" sends this
+-- place, which then overwrites Grimmory's.
+local offering = false
+function G.offer(ui, remote)
+    if offering or not ui or not ui.document then return end
+    local here = G.position(ui)
+    if not here then return end
+    local _ = require("aleph_gettext")
+    local T = require("ffi/util").template
+    local pct = math.floor(remote.pct * 100 + 0.5)
+    offering = true
+    require("aleph_confirm").show{
+        title = _("Further on in Grimmory"),
+        text = remote.device and T(_("Grimmory has this book at %1%, from %2."), pct, remote.device)
+            or T(_("Grimmory has this book at %1%."), pct),
+        ok_label = _("Go there"), cancel_label = _("Stay here"),
+        -- (An answer is needed: a tap beside it would leave it unanswered.)
+        modal = true,
+        on_ok = function()
+            offering = false
+            G.noteWeighed(here.hash, remote.pct)
+            try(jump, ui, remote)
+        end,
+        on_cancel = function()
+            offering = false
+            G.noteWeighed(here.hash, remote.pct)
+            local now = G.position(ui)
+            if not now or now.hash ~= here.hash then return end
+            now.force = true
+            Prefs.set("grimmory_queue", G.enqueue(G.queue(), now))
+            G.flush()
+        end,
+    }
+end
+
+-- Where Grimmory has the open book, and the offer to go there. Once at a
+-- time, and not again within PULL_AGAIN seconds (waking up and Wi-Fi coming
+-- back both ask).
+G.PULL_AGAIN = 15
+local pulling, pulled_at, pulled_hash = false, 0, nil
+function G.pull(ui)
+    if not G.enabled() or not online() or pulling then return end
     local pos = G.position(ui)
     if not pos then return end
+    if pulled_hash == pos.hash and os.time() - pulled_at < G.PULL_AGAIN then return end
+    pulling, pulled_at, pulled_hash = true, os.time(), pos.hash
     local file = ui.document and ui.document.file
-    G.run({ pull = { pos.hash } }, function(r)
+    local started = G.run({ pull = { pos.hash } }, function(r)
+        pulling = false
         if not r or r.pulled[pos.hash] == nil then return end
         local remote = r.pulled[pos.hash] or nil
         remember(pos.hash, remote)
-        -- Still the same book, and Aleph may ask.
-        if not remote or not ui.document or ui.document.file ~= file then return end
-        if not Prefs.on("grimmory_ask") then return end
+        -- Still the same book?
+        if not ui.document or ui.document.file ~= file then return end
         local here = G.position(ui)
-        if not G.offerJump(remote, here and here.pct or pos.pct, deviceId()) then return end
-        local _ = require("aleph_gettext")
-        local T = require("ffi/util").template
-        local pct = math.floor(remote.pct * 100 + 0.5)
-        require("aleph_confirm").show{
-            title = _("Further on in Grimmory"),
-            text = remote.device and T(_("Grimmory has this book at %1%, from %2."), pct, remote.device)
-                or T(_("Grimmory has this book at %1%."), pct),
-            ok_label = _("Go there"), cancel_label = _("Stay here"),
-            on_ok = function() try(jump, ui, remote) end,
-        }
+        if remote and G.offerJump(remote, here and here.pct or pos.pct, deviceId()) and Prefs.on("grimmory_ask") then
+            -- Compared once answered.
+            return G.offer(ui, remote)
+        end
+        G.noteWeighed(pos.hash, remote and remote.pct or -1)
+        -- Not in Grimmory's KOReader interface: the account may know it.
+        if not remote then
+            try(function() require("aleph_grimmory_sync").pullFallback(ui, pos) end)
+        end
+    end)
+    if not started then pulling = false end
+end
+
+-- A book opens. reloaded: KOReader rebuilt the reader for a layout change
+-- (ReaderUI.reloading): its place was already compared, and the new layout's
+-- pages would make a percentage from before look like another place (after
+-- BookOrbit's plugin, its issue 2331).
+function G.open(ui, reloaded)
+    if not G.enabled() then return end
+    local pos = G.position(ui)
+    if not pos then return end
+    open_ui, open_hash = ui, pos.hash
+    if reloaded and G.weighedPct(pos.hash) then return end
+    weighed = nil
+    pulled_hash = nil
+    G.pull(ui)
+end
+
+-- The device goes to sleep, or Wi-Fi is about to go: where it is now waits
+-- in the queue (sent at once while there is a network).
+function G.save(ui)
+    if not G.enabled() then return end
+    local pos = G.position(ui)
+    if not pos or G.unchanged(G.cached(pos.hash), pos) then return end
+    Prefs.set("grimmory_queue", G.enqueue(G.queue(), pos))
+    G.flush()
+end
+
+-- Waking up, or Wi-Fi back: what waits is sent, then where Grimmory has the
+-- open book is asked for.
+function G.refresh(ui)
+    if not G.enabled() or not online() then return end
+    G.flush()
+    G.after(function()
+        if ui and ui.document then G.pull(ui) end
     end)
 end
 
